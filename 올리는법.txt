@@ -1,0 +1,17 @@
+[Threefold 올리는 법 — 새로 만들기, 한 번만]
+
+1. github.com 오른쪽 위 [+] → [New repository]
+   이름: threefold / Public → [Create repository]
+2. 파란 글씨 [uploading an existing file] 클릭
+3. 이 압축을 푼 파일 6개 전부 드래그 → [Commit changes]
+4. [Settings] → 왼쪽 [Pages] → Branch를 main으로 → [Save]
+5. 1~2분 뒤 https://sonicmama.github.io/threefold/ 주소 확인
+
+사용 시작:
+- 두 분 각자 폰 크롬/사파리로 접속 → 홈 화면에 추가
+- 처음 열면 "도디/라야" 중 자기 것을 고르고
+- 자기 사진 동그라미를 탭해 사진 넣기
+- 상단 점이 초록색 = 실시간 연결 성공
+
+같이 올릴 것: 석영판·소명판 v3.4 (연동 기능 포함)
+→ bible-tracker / bible-lydia 저장소에 7개 파일 덮어쓰기
