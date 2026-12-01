@@ -690,6 +690,12 @@ document.addEventListener('pointerdown',e=>{
     if((m[k]||0)>0){
       m[k]--; if(!m[k]) delete m[k];
       MIRROR[ME].ch[id]=m;
+      /* 마지막 위치가 이 장이었고 이제 0회면 재계산 */
+      const L=MIRROR[ME].last;
+      if(L && L.id===id && L.ch===k && !m[k]){
+        let mx=0; Object.keys(m).forEach(ks=>{const n=parseInt(ks,10); if(m[ks]>0&&n>mx)mx=n;});
+        MIRROR[ME].last = mx ? {id:id,ch:mx} : null;
+      }
       if(navigator.vibrate)navigator.vibrate(30);
       saveMirror();pushMine();renderAll();
       toast(k+'장 읽음을 하나 뺐어요');
