@@ -25,6 +25,7 @@
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html.big{font-size:19px}
 html.big .ch{height:59px}
+html.nocover .cover{display:none}
 html{font-size:17px}
 body{
   font-family:'Gowun Batang',serif;background:var(--bg);color:var(--ink);
@@ -46,9 +47,10 @@ header{padding:12px 14px 0;text-align:center}
   letter-spacing:.4em;text-indent:.4em;color:#9A8470;margin-top:5px;
 }
 .cover{
-  position:relative;border-radius:16px;overflow:hidden;margin-top:10px;
+  position:relative;border-radius:16px;overflow:hidden;margin:10px auto 0;
   border:1px solid #E3DBCD;box-shadow:0 4px 14px rgba(96,78,32,.10);
   aspect-ratio:1/1;background:var(--bg-deep);
+  width:42%;max-width:170px;
   display:flex;align-items:center;justify-content:center;
 }
 .cover img{width:100%;height:100%;object-fit:cover;object-position:50% 10%;display:block}
@@ -334,6 +336,7 @@ input[type=file]{display:none}
   <div class="modal">
     <h2>설정</h2>
     <button class="btn" id="btnBig">큰글씨 켜기</button>
+    <button class="btn" id="btnCover">커플사진 숨기기</button>
     <button class="btn" id="btnNY">새해 시작 (함께 읽은 판 비우기)</button>
     <button class="btn primary" id="setClose">닫기</button>
   </div>
@@ -425,6 +428,11 @@ let BIG=false; try{BIG=lsGet('tf_big')==='1';}catch(e){}
 function applyBig(){
   document.documentElement.classList.toggle('big',BIG);
   const b=$('#btnBig'); if(b)b.textContent=BIG?'큰글씨 끄기':'큰글씨 켜기';
+}
+let NOCOVER=false; try{NOCOVER=lsGet('tf_hidecover')==='1';}catch(e){}
+function applyCover(){
+  document.documentElement.classList.toggle('nocover',NOCOVER);
+  const b=$('#btnCover'); if(b)b.textContent=NOCOVER?'커플사진 보이기':'커플사진 숨기기';
 }
 function todayStr(){
   const d=new Date();
@@ -601,6 +609,9 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#btnBig')){
     BIG=!BIG; lsSet('tf_big',BIG?'1':'0'); applyBig(); return;
   }
+  if(e.target.closest('#btnCover')){
+    NOCOVER=!NOCOVER; lsSet('tf_hidecover',NOCOVER?'1':'0'); applyCover(); return;
+  }
   if(e.target.closest('#btnNY')){
     $('#setModal').classList.add('hidden');
     const y=new Date().getFullYear();
@@ -725,7 +736,7 @@ $('#filePhoto').addEventListener('change',e=>{
 
 /* ---------- 시작 ---------- */
 renderAll();renderMeds();
-applyBig();
+applyBig();applyCover();
 if(!ME)$('#whoModal').classList.remove('hidden');
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
