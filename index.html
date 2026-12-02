@@ -171,6 +171,9 @@ main{padding:12px 14px 20px}
   line-height:1.7;outline:none;resize:vertical;
 }
 .med-input::placeholder{color:#9C8B72}
+.med-time{display:block;font-size:.64rem;color:#9A8470;margin-bottom:3px}
+.med-text.med-edit{cursor:pointer}
+.med-cancel{background:var(--bg);border:1.5px solid var(--line);color:#9A8470;margin-left:6px}
 .med-input:focus{border-color:#C9B6D8}
 .med-save{
   margin-top:8px;width:100%;padding:10px;border-radius:10px;border:none;cursor:pointer;
@@ -551,10 +554,11 @@ function pushMine(){
   },{merge:true}).catch(()=>toast('저장이 밀렸어요. 연결되면 자동 반영됩니다'));
   pendingPush=false;
 }
+function medKey(med){return med.k||(med.d+'_'+med.who);}
 function pushMed(med){
-  if(!fbReady){pendingMeds[med.d+'_'+med.who]=med;return;}
-  FB.setDoc(FB.doc(DB,'rooms',ROOM,'meds',med.d+'_'+med.who),med,{merge:true}).catch(()=>{});
-  delete pendingMeds[med.d+'_'+med.who];
+  if(!fbReady){pendingMeds[medKey(med)]=med;return;}
+  FB.setDoc(FB.doc(DB,'rooms',ROOM,'meds',medKey(med)),med,{merge:true}).catch(()=>{});
+  delete pendingMeds[medKey(med)];
 }
 
 /* ---------- 렌더 ---------- */
@@ -608,18 +612,30 @@ function renderBooks(){
     '</div>';
   }).join('');
 }
+let medEditKey=null;
+function medsOf(w,d){
+  return Object.keys(MIRROR.meds)
+    .filter(k=>{const m=MIRROR.meds[k];return m&&m.who===w&&m.d===d;})
+    .map(k=>({k:k,m:MIRROR.meds[k]}))
+    .sort((a,b)=>(a.m.t||0)-(b.m.t||0));
+}
+function medTime(t){const dt=new Date(t||0);return String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');}
 function medBox(w){
   const d=todayStr();
-  const med=MIRROR.meds[d+'_'+w];
+  const list=medsOf(w,d);
   const mine=(w===ME);
-  let body;
+  const esc=s=>String(s).replace(/</g,'&lt;');
+  let body='';
+  if(list.length){
+    body+=list.map(x=>'<div class="med-text'+(mine?' med-edit':'')+'" data-k="'+x.k+'">'+
+      '<span class="med-time">'+medTime(x.m.t)+(mine?' · 누르면 수정':'')+'</span>'+esc(x.m.text)+'</div>').join('');
+  }else if(!mine){
+    body+='<div class="med-text none">아직 오늘 묵상이 없어요</div>';
+  }
   if(mine){
-    body='<textarea class="med-input" id="medMine" placeholder="오늘 말씀에서 받은 마음을 적어요…">'+
-      (med?String(med.text).replace(/</g,'&lt;'):'')+'</textarea>'+
-      '<button class="med-save" id="medSave">'+(med?'고쳐서 저장':'묵상 남기기')+'</button>';
-  }else{
-    body=med?'<div class="med-text">'+String(med.text).replace(/</g,'&lt;')+'</div>'
-            :'<div class="med-text none">아직 오늘 묵상이 없어요</div>';
+    body+='<textarea class="med-input" id="medMine" placeholder="오늘 말씀에서 받은 마음을 적어요…"></textarea>'+
+      '<button class="med-save" id="medSave">묵상 남기기</button>'+
+      '<button class="med-save med-cancel hidden" id="medCancel">수정 취소</button>';
   }
   return '<div class="med-box m-'+w+'"><div class="med-head"><span>'+WHO_LABEL[w]+(mine?' (나)':'')+'</span><button class="med-hist" data-w="'+w+'">지난 기록</button></div>'+body+'</div>';
 }
@@ -636,11 +652,11 @@ function renderHist(w){
   const items=Object.keys(MIRROR.meds)
     .filter(k=>MIRROR.meds[k]&&MIRROR.meds[k].who===w)
     .map(k=>MIRROR.meds[k])
-    .sort((a,b)=>(a.d<b.d?1:a.d>b.d?-1:0));
+    .sort((a,b)=>(a.d<b.d?1:a.d>b.d?-1:(b.t||0)-(a.t||0)));
   $('#histBody').innerHTML=items.length===0
     ? '<div class="empty-note">아직 남긴 묵상이 없어요</div>'
     : items.map(m=>'<div class="feed-item"><div class="feed-head">'+
-        '<span class="feed-date">'+m.d+'</span></div>'+
+        '<span class="feed-date">'+m.d+' '+medTime(m.t)+'</span></div>'+
         '<div class="feed-text">'+String(m.text).replace(/</g,'&lt;')+'</div></div>').join('');
 }
 function renderCover(){/* 커플 사진은 고정 이미지 */}
@@ -725,13 +741,39 @@ document.addEventListener('click',e=>{
     saveMirror();pushMine();renderAll();
     return;
   }
-  if(e.target.closest('#medSave')){
+  if(e.target.closest('#medSave')&&!e.target.closest('#medCancel')){
     const v=$('#medMine').value.trim();
     if(!v){toast('묵상을 적어 주세요');return;}
-    const med={who:ME,d:todayStr(),text:v,t:Date.now()};
-    MIRROR.meds[med.d+'_'+med.who]=med;saveMirror();
-    pushMed(med);renderMeds();
-    toast('오늘의 묵상을 남겼습니다');
+    let med;
+    if(medEditKey&&MIRROR.meds[medEditKey]){
+      med=Object.assign({},MIRROR.meds[medEditKey],{text:v});
+      med.k=medEditKey;
+    }else{
+      const t=Date.now();
+      med={who:ME,d:todayStr(),text:v,t:t,k:todayStr()+'_'+ME+'_'+t};
+    }
+    MIRROR.meds[med.k]=med;saveMirror();
+    pushMed(med);
+    const wasEdit=!!medEditKey;
+    medEditKey=null;renderMeds();
+    toast(wasEdit?'묵상을 고쳤습니다':'오늘의 묵상을 남겼습니다');
+    return;
+  }
+  if(e.target.closest('#medCancel')){
+    medEditKey=null;renderMeds();return;
+  }
+  const medItem=e.target.closest('.med-text.med-edit');
+  if(medItem){
+    medEditKey=medItem.dataset.k;
+    renderMedToday();
+    const ta=$('#medMine');
+    if(ta&&MIRROR.meds[medEditKey]){
+      ta.value=MIRROR.meds[medEditKey].text;
+      $('#medSave').textContent='고쳐서 저장';
+      $('#medCancel').classList.remove('hidden');
+      ta.focus();
+    }
+    return;
   }
 });
 /* 길게 눌러 1~k 채우기 */
