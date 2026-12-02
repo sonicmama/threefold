@@ -173,6 +173,7 @@ main{padding:12px 14px 20px}
 .med-input::placeholder{color:#9C8B72}
 .med-time{display:block;font-size:.64rem;color:#9A8470;margin-bottom:3px}
 .med-text.med-edit{cursor:pointer}
+.med-text.editing{outline:2px solid #C9B6D8;border-radius:8px}
 .med-cancel{background:var(--bg);border:1.5px solid var(--line);color:#9A8470;margin-left:6px}
 .med-input:focus{border-color:#C9B6D8}
 .med-save{
@@ -612,7 +613,7 @@ function renderBooks(){
     '</div>';
   }).join('');
 }
-let medEditKey=null;
+let medEditKey=null, medDraft='';
 function medsOf(w,d){
   return Object.keys(MIRROR.meds)
     .filter(k=>{const m=MIRROR.meds[k];return m&&m.who===w&&m.d===d;})
@@ -627,15 +628,16 @@ function medBox(w){
   const esc=s=>String(s).replace(/</g,'&lt;');
   let body='';
   if(list.length){
-    body+=list.map(x=>'<div class="med-text'+(mine?' med-edit':'')+'" data-k="'+x.k+'">'+
+    body+=list.map(x=>'<div class="med-text'+(mine?' med-edit':'')+(medEditKey===x.k?' editing':'')+'" data-k="'+x.k+'">'+
       '<span class="med-time">'+medTime(x.m.t)+(mine?' · 누르면 수정':'')+'</span>'+esc(x.m.text)+'</div>').join('');
   }else if(!mine){
     body+='<div class="med-text none">아직 오늘 묵상이 없어요</div>';
   }
   if(mine){
-    body+='<textarea class="med-input" id="medMine" placeholder="오늘 말씀에서 받은 마음을 적어요…"></textarea>'+
-      '<button class="med-save" id="medSave">묵상 남기기</button>'+
-      '<button class="med-save med-cancel hidden" id="medCancel">수정 취소</button>';
+    const editing=!!(medEditKey&&MIRROR.meds[medEditKey]);
+    body+='<textarea class="med-input" id="medMine" placeholder="'+(editing?'수정할 내용을 적어요…':'오늘 말씀에서 받은 마음을 적어요… (하루 몇 개든 OK)')+'">'+esc(medDraft)+'</textarea>'+
+      '<button class="med-save" id="medSave">'+(editing?'고쳐서 저장':'묵상 남기기')+'</button>'+
+      (editing?'<button class="med-save med-cancel" id="medCancel">수정 취소</button>':'');
   }
   return '<div class="med-box m-'+w+'"><div class="med-head"><span>'+WHO_LABEL[w]+(mine?' (나)':'')+'</span><button class="med-hist" data-w="'+w+'">지난 기록</button></div>'+body+'</div>';
 }
@@ -755,26 +757,25 @@ document.addEventListener('click',e=>{
     MIRROR.meds[med.k]=med;saveMirror();
     pushMed(med);
     const wasEdit=!!medEditKey;
-    medEditKey=null;renderMeds();
+    medEditKey=null;medDraft='';renderMeds();
     toast(wasEdit?'묵상을 고쳤습니다':'오늘의 묵상을 남겼습니다');
     return;
   }
   if(e.target.closest('#medCancel')){
-    medEditKey=null;renderMeds();return;
+    medEditKey=null;medDraft='';renderMeds();return;
   }
   const medItem=e.target.closest('.med-text.med-edit');
   if(medItem){
-    medEditKey=medItem.dataset.k;
+    const k=medItem.dataset.k;
+    if(medEditKey===k){ medEditKey=null;medDraft=''; }   /* 다시 누르면 수정 해제 */
+    else{ medEditKey=k; const m=MIRROR.meds[k]; medDraft=m?m.text:''; }
     renderMedToday();
-    const ta=$('#medMine');
-    if(ta&&MIRROR.meds[medEditKey]){
-      ta.value=MIRROR.meds[medEditKey].text;
-      $('#medSave').textContent='고쳐서 저장';
-      $('#medCancel').classList.remove('hidden');
-      ta.focus();
-    }
+    const ta=$('#medMine'); if(ta&&medEditKey)ta.focus();
     return;
   }
+});
+document.addEventListener('input',e=>{
+  if(e.target&&e.target.id==='medMine') medDraft=e.target.value;
 });
 /* 길게 눌러 1~k 채우기 */
 let pressTimer=null,longFired=false,px=0,py=0;
@@ -827,29 +828,30 @@ renderAll();renderMeds();
 /* ===== 음성 쪽지 ===== */
 let VOICES={};  /* 메모리 전용 (용량 때문에 폰 저장소에는 안 둠) */
 let voTimerIv=null, voSec=0, voBlob=null;
-let voCtx=null, voProc=null, voSrc=null, voMute=null, voEnc=null, voParts=[], voStream=null, voRecording=false;
-const VO_KBPS=56;
+let voCtx=null, voProc=null, voSrc=null, voMute=null, voPcm=[], voStream=null, voRecording=false, voBusy=false;
+const VO_KBPS=56, VO_MAX=90;
 function voFmtSec(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
 async function voStartRec(){
   if(!ME){toast('먼저 내가 누군지 선택해 주세요');return;}
   if(!fbReady){toast('인터넷에 연결된 상태에서만 보낼 수 있어요');return;}
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.lamejs)){toast('이 브라우저는 녹음을 지원하지 않아요');return;}
+  if(voBusy)return;
   try{
-    voStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    /* 노래용 원음 모드: 통화용 잡음제거가 길게 끄는 음을 잘라먹지 않게 */
+    try{ voStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}); }
+    catch(e2){ voStream=await navigator.mediaDevices.getUserMedia({audio:true}); }
     const AC=window.AudioContext||window.webkitAudioContext;
     voCtx=new AC();
     if(voCtx.resume){try{await voCtx.resume();}catch(e){}}
     voSrc=voCtx.createMediaStreamSource(voStream);
     voProc=voCtx.createScriptProcessor(4096,1,1);
     voMute=voCtx.createGain(); voMute.gain.value=0;
-    voEnc=new lamejs.Mp3Encoder(1, voCtx.sampleRate, VO_KBPS);
-    voParts=[];voSec=0;voRecording=true;
+    voPcm=[];voSec=0;voRecording=true;
+    const capSamples=(VO_MAX+3)*voCtx.sampleRate; let got=0;
     voProc.onaudioprocess=e=>{
-      if(!voRecording)return;
+      if(!voRecording||got>=capSamples)return;
       const f=e.inputBuffer.getChannelData(0);
-      const s=new Int16Array(f.length);
-      for(let i=0;i<f.length;i++){const v=Math.max(-1,Math.min(1,f[i]));s[i]=v<0?v*0x8000:v*0x7FFF;}
-      const b=voEnc.encodeBuffer(s); if(b&&b.length)voParts.push(b);
+      voPcm.push(new Float32Array(f)); got+=f.length;   /* 원음만 담고, 변환은 나중에 */
     };
     voSrc.connect(voProc); voProc.connect(voMute); voMute.connect(voCtx.destination);
     $('#voStart').textContent='■ 그만 (녹음 중)';$('#voStart').classList.add('rec');
@@ -874,16 +876,32 @@ function voStopRec(){
   if(voTimerIv){clearInterval(voTimerIv);voTimerIv=null;}
   if(!voRecording){voTeardown();return;}
   voRecording=false;
-  try{const end=voEnc.flush(); if(end&&end.length)voParts.push(end);}catch(e){}
+  const sr=(voCtx&&voCtx.sampleRate)||44100;
   voTeardown();
-  voEnc=null;
-  voBlob=new Blob(voParts,{type:'audio/mpeg'}); voParts=[];
-  if(voBlob.size<2000){ toast('녹음이 너무 짧아요'); voResetUI(); return; }
-  if(voBlob.size>900*1024){ toast('녹음이 너무 커요 — 조금 짧게 다시 해주세요'); voResetUI(); return; }
-  $('#voPrevAudio').src=URL.createObjectURL(voBlob);
-  $('#voPreview').classList.remove('hidden');
-  $('#voStart').textContent='🎤 녹음 시작';$('#voStart').classList.remove('rec');
+  const chunks=voPcm; voPcm=[];
+  if(!chunks.length){ toast('녹음이 너무 짧아요'); voResetUI(); return; }
+  voBusy=true;
+  $('#voStart').textContent='… 변환 중';$('#voStart').classList.remove('rec');
   $('#voTimer').classList.add('hidden');
+  const enc=new lamejs.Mp3Encoder(1,sr,VO_KBPS);
+  const parts=[]; let i=0;
+  (function step(){
+    const until=Math.min(i+25,chunks.length);
+    for(;i<until;i++){
+      const f=chunks[i], s=new Int16Array(f.length);
+      for(let j=0;j<f.length;j++){const v=Math.max(-1,Math.min(1,f[j]));s[j]=v<0?v*0x8000:v*0x7FFF;}
+      const b=enc.encodeBuffer(s); if(b&&b.length)parts.push(b);
+    }
+    if(i<chunks.length){ setTimeout(step,0); return; }
+    try{const end=enc.flush(); if(end&&end.length)parts.push(end);}catch(e){}
+    voBusy=false;
+    $('#voStart').textContent='🎤 녹음 시작';
+    voBlob=new Blob(parts,{type:'audio/mpeg'});
+    if(voBlob.size<2000){ toast('녹음이 너무 짧아요'); voResetUI(); return; }
+    if(voBlob.size>900*1024){ toast('녹음이 너무 커요 — 조금 짧게 다시 해주세요'); voResetUI(); return; }
+    $('#voPrevAudio').src=URL.createObjectURL(voBlob);
+    $('#voPreview').classList.remove('hidden');
+  })();
 }
 function voResetUI(){
   voBlob=null;$('#voPreview').classList.add('hidden');
@@ -927,7 +945,7 @@ function renderVoices(){
       '</div>';
   }).join('');
 }
-$('#voStart').addEventListener('click',()=>{ if(voRecording){voStopRec();} else {voStartRec();} });
+$('#voStart').addEventListener('click',()=>{ if(voBusy)return; if(voRecording){voStopRec();} else {voStartRec();} });
 $('#voSend').addEventListener('click',voSendNow);
 $('#voRetry').addEventListener('click',voResetUI);
 $('#voList').addEventListener('click',e=>{
