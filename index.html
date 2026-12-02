@@ -171,6 +171,7 @@ main{padding:12px 14px 20px}
   line-height:1.7;outline:none;resize:vertical;
 }
 .med-input::placeholder{color:#9C8B72}
+.set-ver{font-size:.68rem;color:#9A8470;text-align:center;margin:-4px 0 10px}
 .med-time{display:block;font-size:.64rem;color:#9A8470;margin-bottom:3px}
 .med-text.med-edit{cursor:pointer}
 .med-text.editing{outline:2px solid #C9B6D8;border-radius:8px}
@@ -379,6 +380,7 @@ input[type=file]{display:none}
 <div class="overlay hidden" id="setModal">
   <div class="modal">
     <h2>설정</h2>
+    <div class="set-ver">Threefold v2.10</div>
     <button class="btn" id="btnBig">큰글씨 켜기</button>
     <button class="btn" id="btnCover">커플사진 숨기기</button>
     <button class="btn" id="btnNY">새해 시작 (함께 읽은 판 비우기)</button>
@@ -827,33 +829,32 @@ renderAll();renderMeds();
 
 /* ===== 음성 쪽지 ===== */
 let VOICES={};  /* 메모리 전용 (용량 때문에 폰 저장소에는 안 둠) */
-let voTimerIv=null, voSec=0, voBlob=null;
-let voCtx=null, voProc=null, voSrc=null, voMute=null, voPcm=[], voStream=null, voRecording=false, voBusy=false;
+let voTimerIv=null, voSec=0, voDur=0, voBlob=null;
+let voRec=null, voChunks=[], voStream=null, voRecording=false, voBusy=false;
 const VO_KBPS=56, VO_MAX=90;
 function voFmtSec(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
 async function voStartRec(){
+  if(voBusy)return;
   if(!ME){toast('먼저 내가 누군지 선택해 주세요');return;}
   if(!fbReady){toast('인터넷에 연결된 상태에서만 보낼 수 있어요');return;}
-  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.lamejs)){toast('이 브라우저는 녹음을 지원하지 않아요');return;}
-  if(voBusy)return;
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder&&window.lamejs)){toast('이 브라우저는 녹음을 지원하지 않아요');return;}
   try{
-    /* 노래용 원음 모드: 통화용 잡음제거가 길게 끄는 음을 잘라먹지 않게 */
-    try{ voStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}); }
-    catch(e2){ voStream=await navigator.mediaDevices.getUserMedia({audio:true}); }
-    const AC=window.AudioContext||window.webkitAudioContext;
-    voCtx=new AC();
-    if(voCtx.resume){try{await voCtx.resume();}catch(e){}}
-    voSrc=voCtx.createMediaStreamSource(voStream);
-    voProc=voCtx.createScriptProcessor(4096,1,1);
-    voMute=voCtx.createGain(); voMute.gain.value=0;
-    voPcm=[];voSec=0;voRecording=true;
-    const capSamples=(VO_MAX+3)*voCtx.sampleRate; let got=0;
-    voProc.onaudioprocess=e=>{
-      if(!voRecording||got>=capSamples)return;
-      const f=e.inputBuffer.getChannelData(0);
-      voPcm.push(new Float32Array(f)); got+=f.length;   /* 원음만 담고, 변환은 나중에 */
+    voStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    let mime='';
+    for(const c of ['audio/mp4','audio/webm;codecs=opus','audio/webm']){
+      try{ if(MediaRecorder.isTypeSupported(c)){mime=c;break;} }catch(e){}
+    }
+    voRec=new MediaRecorder(voStream, mime?{mimeType:mime}:undefined);
+    voChunks=[];voSec=0;voRecording=true;
+    voRec.ondataavailable=e=>{ if(e.data&&e.data.size)voChunks.push(e.data); };
+    voRec.onstop=()=>{
+      try{ if(voStream)voStream.getTracks().forEach(t=>t.stop()); }catch(e){}
+      voStream=null;
+      const blob=new Blob(voChunks,{type:(voRec&&voRec.mimeType)||mime||'audio/webm'});
+      voChunks=[];voRec=null;
+      voConvert(blob);
     };
-    voSrc.connect(voProc); voProc.connect(voMute); voMute.connect(voCtx.destination);
+    voRec.start(500);
     $('#voStart').textContent='■ 그만 (녹음 중)';$('#voStart').classList.add('rec');
     $('#voPreview').classList.add('hidden');
     $('#voTimer').classList.remove('hidden');$('#voTimer').textContent='0:00 / 1:30';
@@ -861,50 +862,60 @@ async function voStartRec(){
       voSec++;$('#voTimer').textContent=voFmtSec(voSec)+' / 1:30';
       if(voSec>=VO_MAX) voStopRec();
     },1000);
-  }catch(e){ toast('마이크 사용을 허용해 주세요'); voTeardown(); }
-}
-function voTeardown(){
-  voRecording=false;
-  try{if(voProc)voProc.disconnect();}catch(e){}
-  try{if(voSrc)voSrc.disconnect();}catch(e){}
-  try{if(voMute)voMute.disconnect();}catch(e){}
-  try{if(voStream)voStream.getTracks().forEach(t=>t.stop());}catch(e){}
-  try{if(voCtx&&voCtx.state!=='closed')voCtx.close();}catch(e){}
-  voProc=null;voSrc=null;voMute=null;voCtx=null;voStream=null;
+  }catch(e){ toast('마이크 사용을 허용해 주세요'); voResetUI(); }
 }
 function voStopRec(){
   if(voTimerIv){clearInterval(voTimerIv);voTimerIv=null;}
-  if(!voRecording){voTeardown();return;}
-  voRecording=false;
-  const sr=(voCtx&&voCtx.sampleRate)||44100;
-  voTeardown();
-  const chunks=voPcm; voPcm=[];
-  if(!chunks.length){ toast('녹음이 너무 짧아요'); voResetUI(); return; }
+  if(voRec&&voRec.state==='recording'){ voRecording=false; try{voRec.stop();}catch(e){voResetUI();} }
+  else voResetUI();
+}
+async function voConvert(blob){
   voBusy=true;
   $('#voStart').textContent='… 변환 중';$('#voStart').classList.remove('rec');
   $('#voTimer').classList.add('hidden');
-  const enc=new lamejs.Mp3Encoder(1,sr,VO_KBPS);
-  const parts=[]; let i=0;
-  (function step(){
-    const until=Math.min(i+25,chunks.length);
-    for(;i<until;i++){
-      const f=chunks[i], s=new Int16Array(f.length);
-      for(let j=0;j<f.length;j++){const v=Math.max(-1,Math.min(1,f[j]));s[j]=v<0?v*0x8000:v*0x7FFF;}
-      const b=enc.encodeBuffer(s); if(b&&b.length)parts.push(b);
-    }
-    if(i<chunks.length){ setTimeout(step,0); return; }
+  try{
+    const ab=await blob.arrayBuffer();
+    const AC=window.AudioContext||window.webkitAudioContext;
+    const dc=new AC();
+    const buf=await new Promise((res,rej)=>{ const p=dc.decodeAudioData(ab,res,rej); if(p&&p.then)p.then(res,()=>{}); });
+    try{ if(dc.close)dc.close(); }catch(e){}
+    const data=buf.getChannelData(0), sr=buf.sampleRate;
+    voDur=Math.max(1,Math.round(buf.duration));
+    const enc=new lamejs.Mp3Encoder(1,sr,VO_KBPS);
+    const parts=[]; const BS=4608; let i=0;
+    await new Promise(res=>{
+      (function step(){
+        let n=0;
+        while(i<data.length && n<25){
+          const len=Math.min(BS,data.length-i);
+          const s=new Int16Array(len);
+          for(let j=0;j<len;j++){const v=Math.max(-1,Math.min(1,data[i+j]));s[j]=v<0?v*0x8000:v*0x7FFF;}
+          const b=enc.encodeBuffer(s); if(b&&b.length)parts.push(b);
+          i+=len;n++;
+        }
+        if(i<data.length){setTimeout(step,0);}else{res();}
+      })();
+    });
     try{const end=enc.flush(); if(end&&end.length)parts.push(end);}catch(e){}
+    voBlob=new Blob(parts,{type:'audio/mpeg'});
     voBusy=false;
     $('#voStart').textContent='🎤 녹음 시작';
-    voBlob=new Blob(parts,{type:'audio/mpeg'});
     if(voBlob.size<2000){ toast('녹음이 너무 짧아요'); voResetUI(); return; }
     if(voBlob.size>900*1024){ toast('녹음이 너무 커요 — 조금 짧게 다시 해주세요'); voResetUI(); return; }
     $('#voPrevAudio').src=URL.createObjectURL(voBlob);
     $('#voPreview').classList.remove('hidden');
-  })();
+  }catch(e){
+    voBusy=false; voResetUI();
+    toast('변환에 실패했어요 — 한 번 더 녹음해 주세요');
+  }
 }
 function voResetUI(){
-  voBlob=null;$('#voPreview').classList.add('hidden');
+  voBusy=false;voBlob=null;voRecording=false;
+  if(voRec){ try{voRec.ondataavailable=null;voRec.onstop=null; if(voRec.state==='recording')voRec.stop();}catch(e){} voRec=null; }
+  voChunks=[];
+  try{ if(voStream)voStream.getTracks().forEach(t=>t.stop()); }catch(e){}
+  voStream=null;
+  $('#voPreview').classList.add('hidden');
   $('#voStart').textContent='🎤 녹음 시작';$('#voStart').classList.remove('rec');
   $('#voTimer').classList.add('hidden');
   if(voTimerIv){clearInterval(voTimerIv);voTimerIv=null;}
@@ -912,7 +923,7 @@ function voResetUI(){
 function voSendNow(){
   if(!voBlob){return;}
   if(!fbReady){toast('인터넷에 연결된 상태에서만 보낼 수 있어요');return;}
-  const dur=voSec;
+  const dur=voDur||voSec;
   const rd=new FileReader();
   rd.onload=()=>{
     const b64=String(rd.result).split(',')[1]||'';
