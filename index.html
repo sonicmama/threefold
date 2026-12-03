@@ -185,9 +185,10 @@ main{padding:12px 14px 20px}
 .rx-chip{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:3px 9px;
   font-family:'Noto Sans KR',sans-serif;font-size:.74rem;cursor:pointer;color:var(--ink)}
 .rx-chip.on{background:#EFE8F4;border-color:#C9B6D8}
-.rx-picker{display:flex;gap:6px;margin-top:6px;background:var(--card);border:1px solid var(--line);
-  border-radius:24px;padding:6px 10px;width:max-content}
-.rx-pe{border:none;background:none;font-size:1.25rem;cursor:pointer;padding:2px}
+.rx-chip.rx-add{color:#9A8470;font-weight:700;min-width:30px;text-align:center}
+.rx-picker{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;
+  background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;width:100%;box-sizing:border-box}
+.rx-pe{flex:0 0 31%;border:none;background:none;font-size:1.3rem;cursor:pointer;padding:7px 0;text-align:center;overflow:hidden}
 .rx-cmts{margin-top:7px;border-top:1px dashed var(--line);padding-top:7px}
 .rx-cmt{font-family:'Noto Sans KR',sans-serif;font-size:.78rem;margin-bottom:5px;line-height:1.5}
 .rx-cmt b{font-size:.72rem;margin-right:4px}
@@ -413,7 +414,7 @@ input[type=file]{display:none}
 <div class="overlay hidden" id="setModal">
   <div class="modal">
     <h2>설정</h2>
-    <div class="set-ver">Threefold v2.16 · <span id="setFmt"></span></div>
+    <div class="set-ver">Threefold v2.18 · <span id="setFmt"></span></div>
     <button class="btn" id="btnBig">큰글씨 켜기</button>
     <button class="btn" id="btnCover">커플사진 숨기기</button>
     <button class="btn" id="btnNY">새해 시작 (함께 읽은 판 비우기)</button>
@@ -677,7 +678,7 @@ function rxBarHTML(k){
     return '<button class="rx-chip'+(d.mine.includes(e)?' on':'')+'" data-rk="'+k+'" data-emo="'+e+'">'+e+' '+n+'</button>';
   }).join('');
   const cids=Object.keys(d.c).sort();
-  chips+='<button class="rx-chip rx-add" data-rpick="'+k+'">😊+</button>';
+  chips+='<button class="rx-chip rx-add" data-rpick="'+k+'">+</button>';
   chips+='<button class="rx-chip" data-copen="'+k+'">💬 '+(cids.length||'')+'</button>';
   let ex='';
   if(rxPick===k){
