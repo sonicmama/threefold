@@ -173,6 +173,16 @@ main{padding:12px 14px 20px}
 .med-input::placeholder{color:#9C8B72}
 .set-ver{font-size:.68rem;color:#9A8470;text-align:center;margin:-4px 0 10px}
 .med-time{display:block;font-size:.64rem;color:#9A8470;margin-bottom:3px}
+.med-item{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 11px;margin-bottom:8px}
+.med-item .mtxt{display:block;white-space:pre-wrap}
+.med-item.clamp .mtxt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mmore{display:block;margin-top:5px;border:none;background:none;color:#A98FB8;
+  font-family:'Noto Sans KR',sans-serif;font-size:.72rem;font-weight:700;cursor:pointer;padding:0}
+.mmore.hidden{display:none}
+.med-moreall{display:block;width:100%;margin-bottom:8px;border:1px dashed var(--line);background:var(--card);
+  border-radius:9px;padding:6px;font-family:'Noto Sans KR',sans-serif;font-size:.72rem;font-weight:700;color:#9A8470;cursor:pointer}
+.x-close{position:absolute;top:10px;right:12px;width:30px;height:30px;border-radius:50%;
+  border:1px solid var(--line);background:var(--bg);font-size:1.05rem;color:#9A8470;cursor:pointer;line-height:1;padding:0}
 .med-text.med-edit{cursor:pointer}
 .med-text.editing{outline:2px solid #C9B6D8;border-radius:8px}
 .med-cancel{background:var(--bg);border:1.5px solid var(--line);color:#9A8470;margin-left:6px}
@@ -380,7 +390,7 @@ input[type=file]{display:none}
 <div class="overlay hidden" id="setModal">
   <div class="modal">
     <h2>설정</h2>
-    <div class="set-ver">Threefold v2.12 · <span id="setFmt"></span></div>
+    <div class="set-ver">Threefold v2.13 · <span id="setFmt"></span></div>
     <button class="btn" id="btnBig">큰글씨 켜기</button>
     <button class="btn" id="btnCover">커플사진 숨기기</button>
     <button class="btn" id="btnNY">새해 시작 (함께 읽은 판 비우기)</button>
@@ -400,7 +410,8 @@ input[type=file]{display:none}
 
 <!-- 묵상 지난 기록 -->
 <div class="overlay hidden" id="histModal">
-  <div class="modal" style="max-height:78vh;overflow-y:auto;text-align:left">
+  <div class="modal" style="max-height:78vh;overflow-y:auto;text-align:left;position:relative">
+    <button class="x-close" id="histX">×</button>
     <h2 id="histTitle" style="text-align:center"></h2>
     <div id="histBody"></div>
     <button class="btn" id="histClose" style="margin-top:12px">닫기</button>
@@ -615,7 +626,7 @@ function renderBooks(){
     '</div>';
   }).join('');
 }
-let medEditKey=null, medDraft='';
+let medEditKey=null, medDraft='', medOpen={}, medShowAll={};
 function medsOf(w,d){
   return Object.keys(MIRROR.meds)
     .filter(k=>{const m=MIRROR.meds[k];return m&&m.who===w&&m.d===d;})
@@ -630,8 +641,15 @@ function medBox(w){
   const esc=s=>String(s).replace(/</g,'&lt;');
   let body='';
   if(list.length){
-    body+=list.map(x=>'<div class="med-text'+(mine?' med-edit':'')+(medEditKey===x.k?' editing':'')+'" data-k="'+x.k+'">'+
-      '<span class="med-time">'+medTime(x.m.t)+(mine?' · 누르면 수정':'')+'</span>'+esc(x.m.text)+'</div>').join('');
+    if(list.length>2){
+      body+='<button class="med-moreall" data-w="'+w+'">'+(medShowAll[w]?'최근 글만 보기':'이전 글 '+(list.length-2)+'개 더 보기')+'</button>';
+    }
+    const shown=medShowAll[w]?list:list.slice(-2);
+    body+=shown.map(x=>'<div class="med-text med-item'+(mine?' med-edit':'')+(medEditKey===x.k?' editing':'')+(medOpen[x.k]?'':' clamp')+'" data-k="'+x.k+'">'+
+      '<span class="med-time">'+medTime(x.m.t)+(mine?' · 누르면 수정':'')+'</span>'+
+      '<span class="mtxt">'+esc(x.m.text)+'</span>'+
+      '<button class="mmore'+(medOpen[x.k]?'':' hidden')+'" data-mk="'+x.k+'">'+(medOpen[x.k]?'접기 ↑':'더 보기 ↓')+'</button>'+
+      '</div>').join('');
   }else if(!mine){
     body+='<div class="med-text none">아직 오늘 묵상이 없어요</div>';
   }
@@ -645,6 +663,10 @@ function medBox(w){
 }
 function renderMedToday(){
   $('#medToday').innerHTML=ME?(medBox('dodi')+medBox('raya')):'';
+  document.querySelectorAll('.med-item.clamp').forEach(el=>{
+    const tx=el.querySelector('.mtxt'), btn=el.querySelector('.mmore');
+    if(tx&&btn&&tx.scrollHeight>tx.clientHeight+10) btn.classList.remove('hidden');
+  });
 }
 let histOpen=null;
 function renderMeds(){
@@ -708,7 +730,8 @@ document.addEventListener('click',e=>{
   }
   const mh=e.target.closest('.med-hist');
   if(mh){ histOpen=mh.dataset.w; renderHist(histOpen); $('#histModal').classList.remove('hidden'); return; }
-  if(e.target.closest('#histClose')){ histOpen=null; $('#histModal').classList.add('hidden'); return; }
+  if(e.target.closest('#histClose')||e.target.closest('#histX')){ histOpen=null; $('#histModal').classList.add('hidden'); return; }
+  if(e.target.id==='histModal'){ histOpen=null; $('#histModal').classList.add('hidden'); return; }
   const wo=e.target.closest('.who-opt');
   if(wo){whoSel=wo.dataset.w;$$('.who-opt').forEach(b=>b.classList.toggle('sel',b===wo));return;}
   if(e.target.closest('#whoGo')){
@@ -766,6 +789,10 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#medCancel')){
     medEditKey=null;medDraft='';renderMeds();return;
   }
+  const mm=e.target.closest('.mmore');
+  if(mm){ medOpen[mm.dataset.mk]=!medOpen[mm.dataset.mk]; renderMedToday(); return; }
+  const ma=e.target.closest('.med-moreall');
+  if(ma){ medShowAll[ma.dataset.w]=!medShowAll[ma.dataset.w]; renderMedToday(); return; }
   const medItem=e.target.closest('.med-text.med-edit');
   if(medItem){
     const k=medItem.dataset.k;
