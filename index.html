@@ -179,6 +179,7 @@ main{padding:12px 14px 20px}
 .mmore{display:block;margin-top:5px;border:none;background:none;color:#A98FB8;
   font-family:'Noto Sans KR',sans-serif;font-size:.72rem;font-weight:700;cursor:pointer;padding:0}
 .mmore.hidden{display:none}
+.mmore.mtop{margin:0 0 5px}
 .med-moreall{display:block;width:100%;margin-bottom:8px;border:1px dashed var(--line);background:var(--card);
   border-radius:9px;padding:6px;font-family:'Noto Sans KR',sans-serif;font-size:.72rem;font-weight:700;color:#9A8470;cursor:pointer}
 .x-close{position:absolute;top:10px;right:12px;width:30px;height:30px;border-radius:50%;
@@ -390,7 +391,7 @@ input[type=file]{display:none}
 <div class="overlay hidden" id="setModal">
   <div class="modal">
     <h2>설정</h2>
-    <div class="set-ver">Threefold v2.13 · <span id="setFmt"></span></div>
+    <div class="set-ver">Threefold v2.14 · <span id="setFmt"></span></div>
     <button class="btn" id="btnBig">큰글씨 켜기</button>
     <button class="btn" id="btnCover">커플사진 숨기기</button>
     <button class="btn" id="btnNY">새해 시작 (함께 읽은 판 비우기)</button>
@@ -647,6 +648,7 @@ function medBox(w){
     const shown=medShowAll[w]?list:list.slice(-2);
     body+=shown.map(x=>'<div class="med-text med-item'+(mine?' med-edit':'')+(medEditKey===x.k?' editing':'')+(medOpen[x.k]?'':' clamp')+'" data-k="'+x.k+'">'+
       '<span class="med-time">'+medTime(x.m.t)+(mine?' · 누르면 수정':'')+'</span>'+
+      (medOpen[x.k]?'<button class="mmore mtop" data-mk="'+x.k+'">접기 ↑</button>':'')+
       '<span class="mtxt">'+esc(x.m.text)+'</span>'+
       '<button class="mmore'+(medOpen[x.k]?'':' hidden')+'" data-mk="'+x.k+'">'+(medOpen[x.k]?'접기 ↑':'더 보기 ↓')+'</button>'+
       '</div>').join('');
@@ -790,7 +792,12 @@ document.addEventListener('click',e=>{
     medEditKey=null;medDraft='';renderMeds();return;
   }
   const mm=e.target.closest('.mmore');
-  if(mm){ medOpen[mm.dataset.mk]=!medOpen[mm.dataset.mk]; renderMedToday(); return; }
+  if(mm){
+    const k=mm.dataset.mk, closing=!!medOpen[k];
+    medOpen[k]=!medOpen[k]; renderMedToday();
+    if(closing){ const el=document.querySelector('.med-item[data-k="'+k+'"]'); if(el&&el.scrollIntoView)el.scrollIntoView({block:'center'}); }
+    return;
+  }
   const ma=e.target.closest('.med-moreall');
   if(ma){ medShowAll[ma.dataset.w]=!medShowAll[ma.dataset.w]; renderMedToday(); return; }
   const medItem=e.target.closest('.med-text.med-edit');
