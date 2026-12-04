@@ -172,6 +172,16 @@ main{padding:12px 14px 20px}
 }
 .med-input::placeholder{color:#9C8B72}
 .set-ver{font-size:.68rem;color:#9A8470;text-align:center;margin:-4px 0 10px}
+.today-n{display:block;font-size:.68rem;color:#B9A98F;margin-top:3px;font-family:'Noto Sans KR',sans-serif}
+.today-n.got{color:#8FA08C;font-weight:700}
+.log-open{float:right;border:1px solid var(--line);background:var(--card);border-radius:9px;
+  padding:4px 10px;font-family:'Noto Sans KR',sans-serif;font-size:.7rem;font-weight:700;color:#9A8470;cursor:pointer;letter-spacing:0}
+.log-day{border-bottom:1px dashed var(--line);padding:9px 0}
+.log-date{font-family:'Noto Sans KR',sans-serif;font-size:.74rem;font-weight:700;color:#9A8470;margin-bottom:4px}
+.log-row{font-family:'Noto Sans KR',sans-serif;font-size:.8rem;line-height:1.6}
+.log-row span{color:var(--ink-soft)}
+.log-row.lr-dodi b{color:var(--dodi-deep)}
+.log-row.lr-raya b{color:var(--raya-deep)}
 .med-time{display:block;font-size:.64rem;color:#9A8470;margin-bottom:3px}
 .med-item{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 11px;margin-bottom:8px}
 .med-item .mtxt{display:block;white-space:pre-wrap}
@@ -381,7 +391,7 @@ input[type=file]{display:none}
     <div class="vo-list" id="voList"><div class="vo-empty">아직 음성 쪽지가 없어요</div></div>
   </div>
 
-  <div class="sec-title">읽기표</div>
+  <div class="sec-title">읽기표 <button class="log-open" id="logOpen">날짜별 기록</button></div>
   <div class="seg">
     <button class="on" data-t="ot">구약</button>
     <button data-t="nt">신약</button>
@@ -410,11 +420,21 @@ input[type=file]{display:none}
   </div>
 </div>
 
+<!-- 날짜별 읽기 기록 -->
+<div class="overlay hidden" id="logModal">
+  <div class="modal" style="max-height:78vh;overflow-y:auto;text-align:left;position:relative">
+    <button class="x-close" id="logX">×</button>
+    <h2 style="text-align:center">날짜별 읽기 기록</h2>
+    <div id="logBody"></div>
+    <button class="btn" id="logClose" style="margin-top:12px">닫기</button>
+  </div>
+</div>
+
 <!-- 설정 -->
 <div class="overlay hidden" id="setModal">
   <div class="modal">
     <h2>설정</h2>
-    <div class="set-ver">Threefold v2.19 · <span id="setFmt"></span></div>
+    <div class="set-ver">Threefold v2.20 · <span id="setFmt"></span></div>
     <button class="btn" id="btnBig">큰글씨 켜기</button>
     <button class="btn" id="btnCover">커플사진 숨기기</button>
     <button class="btn" id="btnNY">새해 시작 (함께 읽은 판 비우기)</button>
@@ -519,6 +539,34 @@ function todayStr(){
   const d=new Date();
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
+function logAdd(id,k){
+  const d=todayStr();
+  const L=MIRROR[ME].log=MIRROR[ME].log||{};
+  const day=L[d]=L[d]||{};
+  (day[id]=day[id]||[]).push(k);
+}
+function logRemove(id,k){
+  const d=todayStr();
+  const L=MIRROR[ME].log; if(!L||!L[d]||!L[d][id])return;
+  const i=L[d][id].lastIndexOf(k);
+  if(i>=0){L[d][id].splice(i,1); if(!L[d][id].length)delete L[d][id]; if(!Object.keys(L[d]).length)delete L[d];}
+}
+function dayTotal(w,d){
+  const L=MIRROR[w].log||{}; const day=L[d]||{};
+  let n=0; Object.keys(day).forEach(id=>{n+=day[id].length;});
+  return n;
+}
+function rangeStr(arr){
+  const a=[...new Set(arr)].sort((x,y)=>x-y);
+  const out=[]; let s=null,p=null;
+  a.forEach(n=>{
+    if(s===null){s=p=n;return;}
+    if(n===p+1){p=n;return;}
+    out.push(s===p?String(s):s+'-'+p); s=p=n;
+  });
+  if(s!==null)out.push(s===p?String(s):s+'-'+p);
+  return out.join('·');
+}
 function chMap(who,id){
   const raw=(MIRROR[who].ch&&MIRROR[who].ch[id])||{};
   if(Array.isArray(raw)){const m={};raw.forEach(n=>{m[n]=1;});return m;}
@@ -554,6 +602,7 @@ function startFirebase(){
           if(g>(MIRROR.meta.gen||1)) MIRROR.meta.gen=g;
           try{MIRROR[w].ch=d.ch?JSON.parse(d.ch):{};}catch(e){}
           try{MIRROR[w].last=d.last?JSON.parse(d.last):null;}catch(e){}
+          try{MIRROR[w].log=d.log?JSON.parse(d.log):(MIRROR[w].log||{});}catch(e){}
           MIRROR[w].photo=d.photo||null;
           saveMirror();renderAll();
         }
@@ -591,6 +640,7 @@ function pushMine(){
   FB.setDoc(FB.doc(DB,'rooms',ROOM,'members',ME),{
     ch:JSON.stringify(my.ch||{}),
     last:my.last?JSON.stringify(my.last):'',
+    log:JSON.stringify(my.log||{}),
     photo:my.photo||null,
     gen:(MIRROR.meta&&MIRROR.meta.gen)||1,
     t:Date.now()
@@ -620,9 +670,11 @@ function renderHero(){
     if(w!==ME&&badge)badge.remove();
     const now=$(w==='dodi'?'#nowDodi':'#nowRaya');
     const l=MIRROR[w].last;
+    const tn=dayTotal(w,todayStr());
     now.innerHTML='<span class="nl">현재 진행중</span>'+(l&&NAME[l.id]
       ? NAME[l.id]+' <b>'+l.ch+'장</b>'+(l.ch>=CH[l.id]?' 끝!':'')
-      : '아직 첫 장 전이에요');
+      : '아직 첫 장 전이에요')+
+      '<span class="today-n'+(tn?' got':'')+'">오늘 '+tn+'장</span>';
   });
   document.body.className=ME?('as-'+ME):'';
 }
@@ -751,6 +803,26 @@ function medBox(w){
   }
   return '<div class="med-box m-'+w+'"><div class="med-head"><span>'+WHO_LABEL[w]+(mine?' (나)':'')+'</span><button class="med-hist" data-w="'+w+'">지난 기록</button></div>'+body+'</div>';
 }
+function renderLog(){
+  const days={};
+  ['dodi','raya'].forEach(w=>{
+    const L=MIRROR[w].log||{};
+    Object.keys(L).forEach(d=>{ (days[d]=days[d]||{})[w]=L[d]; });
+  });
+  const ds=Object.keys(days).sort().reverse();
+  $('#logBody').innerHTML=ds.length===0
+    ? '<div class="empty-note">아직 기록이 없어요 — 오늘 읽은 장부터 쌓입니다</div>'
+    : ds.map(d=>{
+        let rows='';
+        ['dodi','raya'].forEach(w=>{
+          const day=days[d][w]; if(!day)return;
+          let n=0; const parts=[];
+          Object.keys(day).forEach(id=>{ n+=day[id].length; if(NAME[id])parts.push(NAME[id]+' '+rangeStr(day[id])); });
+          rows+='<div class="log-row lr-'+w+'"><b>'+WHO_LABEL[w]+' '+n+'장</b> <span>'+parts.join(' / ')+'</span></div>';
+        });
+        return '<div class="log-day"><div class="log-date">'+d+'</div>'+rows+'</div>';
+      }).join('');
+}
 function renderMedToday(){
   $('#medToday').innerHTML=ME?(medBox('dodi')+medBox('raya')):'';
   document.querySelectorAll('.med-item.clamp').forEach(el=>{
@@ -782,6 +854,8 @@ function renderAll(){renderHero();renderCover();renderBooks();renderMedToday();}
 /* ---------- 조작 ---------- */
 let whoSel=null;
 document.addEventListener('click',e=>{
+  if(e.target.closest('#logOpen')){ renderLog(); $('#logModal').classList.remove('hidden'); return; }
+  if(e.target.closest('#logClose')||e.target.closest('#logX')||e.target.id==='logModal'){ $('#logModal').classList.add('hidden'); return; }
   if(e.target.closest('#btnSet')){ $('#setModal').classList.remove('hidden'); return; }
   if(e.target.closest('#setClose')){ $('#setModal').classList.add('hidden'); return; }
   if(e.target.closest('#btnBig')){
@@ -856,6 +930,7 @@ document.addEventListener('click',e=>{
     m[k]=Math.min((m[k]||0)+1,9);
     MIRROR[ME].ch[id]=m;
     MIRROR[ME].last={id:id,ch:k};
+    logAdd(id,k);
     saveMirror();pushMine();renderAll();
     return;
   }
@@ -933,6 +1008,7 @@ document.addEventListener('pointerdown',e=>{
     if((m[k]||0)>0){
       m[k]--; if(!m[k]) delete m[k];
       MIRROR[ME].ch[id]=m;
+      logRemove(id,k);
       /* 마지막 위치가 이 장이었고 이제 0회면 재계산 */
       const L=MIRROR[ME].last;
       if(L && L.id===id && L.ch===k && !m[k]){
