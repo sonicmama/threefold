@@ -26,6 +26,7 @@
 html.big{font-size:19px}
 html.big .ch{height:59px}
 html.nocover .cover{display:none}
+.hidden{display:none!important}
 html{font-size:17px}
 body{
   font-family:'Gowun Batang',serif;background:var(--bg);color:var(--ink);
@@ -36,7 +37,7 @@ textarea,input{-webkit-user-select:text;user-select:text}
 
 /* ---------- header ---------- */
 #notiBtn{position:absolute;top:10px;right:10px;border:none;background:none;
-  width:30px;height:30px;font-size:.95rem;cursor:pointer;z-index:5;padding:0;opacity:.75}
+  width:30px;height:30px;font-size:.95rem;cursor:pointer;z-index:5;padding:0}
 #notiBadge{position:absolute;top:-4px;right:-4px;background:#D9534F;color:#fff;border-radius:9px;
   min-width:17px;height:17px;line-height:17px;font-size:.62rem;font-weight:700;padding:0 3px;
   font-family:'Noto Sans KR',sans-serif}
@@ -488,7 +489,7 @@ input[type=file]{display:none}
 <div class="overlay hidden" id="setModal">
   <div class="modal">
     <h2>설정</h2>
-    <div class="set-ver">Threefold v2.23 · <span id="setFmt"></span></div>
+    <div class="set-ver">Threefold v2.24 · <span id="setFmt"></span></div>
     <button class="btn" id="btnBig">큰글씨 켜기</button>
     <button class="btn" id="btnCover">커플사진 숨기기</button>
     <button class="btn" id="btnNY">새해 시작 (함께 읽은 판 비우기)</button>
