@@ -35,7 +35,18 @@ body{
 textarea,input{-webkit-user-select:text;user-select:text}
 
 /* ---------- header ---------- */
-header{padding:12px 14px 0;text-align:center}
+#notiBtn{position:absolute;top:10px;right:10px;border:none;background:none;
+  width:30px;height:30px;font-size:.95rem;cursor:pointer;z-index:5;padding:0;opacity:.75}
+#notiBadge{position:absolute;top:-4px;right:-4px;background:#D9534F;color:#fff;border-radius:9px;
+  min-width:17px;height:17px;line-height:17px;font-size:.62rem;font-weight:700;padding:0 3px;
+  font-family:'Noto Sans KR',sans-serif}
+.noti-item{border-bottom:1px dashed var(--line);padding:8px 0}
+.noti-item.fresh{background:#FBF6EC;border-radius:8px;padding:8px}
+.noti-head{font-family:'Noto Sans KR',sans-serif;font-size:.72rem;color:#9A8470;margin-bottom:2px}
+.noti-head b{color:var(--ink)}
+.noti-text{font-family:'Noto Sans KR',sans-serif;font-size:.82rem;line-height:1.5}
+.noti-tgt{font-size:.7rem;color:#B9A98F;margin-top:2px}
+header{padding:12px 14px 0;text-align:center;position:relative}
 .tf-main{
   font-family:'Noto Serif KR','Noto Serif CJK KR',serif;font-weight:700;
   font-size:clamp(.92rem,4.9vw,1.16rem);white-space:nowrap;
@@ -204,9 +215,12 @@ main{padding:12px 14px 20px}
 .rx-cmt b{font-size:.72rem;margin-right:4px}
 .rx-cmt.c-dodi b{color:var(--dodi-deep)}
 .rx-cmt.c-raya b{color:var(--raya-deep)}
-.rx-cin{display:flex;gap:6px;margin-top:4px}
-.rx-cin input{flex:1;border:1.5px solid var(--line);border-radius:9px;padding:7px 9px;
+.rx-cin{display:flex;gap:6px;margin-top:4px;width:100%}
+.rx-cin input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:9px;padding:7px 9px;
   font-family:'Noto Sans KR',sans-serif;font-size:.8rem;background:var(--card);color:var(--ink)}
+.rx-csend{flex:none}
+.rx-wrap{max-width:100%;box-sizing:border-box}
+.feed-item{overflow:hidden}
 .rx-cin input:focus{outline:none;border-color:#C9B6D8}
 .rx-csend{border:none;background:#C9B6D8;color:#FFFDF6;border-radius:9px;padding:0 13px;
   font-family:'Noto Sans KR',sans-serif;font-size:.78rem;font-weight:700;cursor:pointer}
@@ -220,6 +234,17 @@ main{padding:12px 14px 20px}
 .med-text.med-edit{cursor:pointer}
 .med-text.editing{outline:2px solid #C9B6D8;border-radius:8px}
 .med-cancel{background:var(--bg);border:1.5px solid var(--line);color:#9A8470;margin-left:6px}
+.med-btns{display:flex;gap:6px}
+.mb-half{flex:1;margin:0}
+.med-item.vt{background:#F6F1E6;border-color:#E0D4BC}
+.med-item.vt .mtxt{font-family:'Gowun Batang',serif;line-height:1.75}
+.vs-row{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.vs-sel{flex:1;border:1.5px solid var(--line);border-radius:9px;padding:8px 6px;
+  font-family:'Noto Sans KR',sans-serif;font-size:.85rem;background:var(--card);color:var(--ink)}
+.vs-lab{font-family:'Noto Sans KR',sans-serif;font-size:.78rem;color:#9A8470;flex:none}
+.vs-prev{border:1px solid var(--line);background:#F6F1E6;border-radius:10px;padding:10px;
+  font-family:'Gowun Batang',serif;font-size:.86rem;line-height:1.8;white-space:pre-wrap;
+  max-height:200px;overflow-y:auto;margin-bottom:10px;min-height:52px;color:var(--ink)}
 .med-input:focus{border-color:#C9B6D8}
 .med-save{
   margin-top:8px;width:100%;padding:10px;border-radius:10px;border:none;cursor:pointer;
@@ -349,6 +374,7 @@ input[type=file]{display:none}
 <body>
 
 <header>
+  <button id="notiBtn">🔔<span id="notiBadge" class="hidden"></span></button>
   <div class="tf-main"><span class="amp">‘셋’</span>이 함께 하는 말씀</div>
   <div class="tf-brand">Threefold</div>
   <div class="verse-line">한 사람이면 패하겠거니와 두 사람이면 능히 당하나니 삼겹 줄은 쉽게 끊어지지 아니하느니라 · 전 4:12</div>
@@ -420,6 +446,34 @@ input[type=file]{display:none}
   </div>
 </div>
 
+<!-- 알림 -->
+<div class="overlay hidden" id="notiModal">
+  <div class="modal" style="max-height:78vh;overflow-y:auto;text-align:left;position:relative">
+    <button class="x-close" id="notiX">×</button>
+    <h2 style="text-align:center">알림</h2>
+    <div id="notiBody"></div>
+    <button class="btn" id="notiClose" style="margin-top:12px">닫기</button>
+  </div>
+</div>
+
+<!-- 성경 구절 선택 -->
+<div class="overlay hidden" id="vsModal">
+  <div class="modal" style="text-align:left;position:relative">
+    <button class="x-close" id="vsX">×</button>
+    <h2 style="text-align:center">성경 구절 올리기</h2>
+    <div class="vs-row">
+      <select id="vsBook" class="vs-sel" style="flex:2"></select>
+      <select id="vsCh" class="vs-sel"></select><span class="vs-lab">장</span>
+    </div>
+    <div class="vs-row">
+      <select id="vsV1" class="vs-sel"></select><span class="vs-lab">절 ~</span>
+      <select id="vsV2" class="vs-sel"></select><span class="vs-lab">절</span>
+    </div>
+    <div class="vs-prev" id="vsPrev"></div>
+    <button class="btn primary" id="vsGo" style="width:100%">이 말씀 올리기</button>
+  </div>
+</div>
+
 <!-- 날짜별 읽기 기록 -->
 <div class="overlay hidden" id="logModal">
   <div class="modal" style="max-height:78vh;overflow-y:auto;text-align:left;position:relative">
@@ -434,7 +488,7 @@ input[type=file]{display:none}
 <div class="overlay hidden" id="setModal">
   <div class="modal">
     <h2>설정</h2>
-    <div class="set-ver">Threefold v2.20 · <span id="setFmt"></span></div>
+    <div class="set-ver">Threefold v2.23 · <span id="setFmt"></span></div>
     <button class="btn" id="btnBig">큰글씨 켜기</button>
     <button class="btn" id="btnCover">커플사진 숨기기</button>
     <button class="btn" id="btnNY">새해 시작 (함께 읽은 판 비우기)</button>
@@ -539,6 +593,48 @@ function todayStr(){
   const d=new Date();
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
+let BIBLE=null, BIBLE_LOADING=null;
+function loadBible(){
+  if(BIBLE) return Promise.resolve(true);
+  if(BIBLE_LOADING) return BIBLE_LOADING;
+  BIBLE_LOADING=fetch('bible_krv.json')
+    .then(r=>r.json())
+    .then(j=>{
+      if(Array.isArray(j)&&j.length===66){ BIBLE=j; return true; }
+      BIBLE_LOADING=null; return false;
+    })
+    .catch(()=>{ BIBLE_LOADING=null; return false; });
+  return BIBLE_LOADING;
+}
+function vsFill(sel,n,from){
+  sel.innerHTML='';
+  for(let i=(from||1);i<=n;i++){const o=document.createElement('option');o.value=i;o.textContent=i;sel.appendChild(o);}
+}
+function vsRefresh(){
+  if(!BIBLE)return;
+  const bi=parseInt($('#vsBook').value,10);
+  const ch=parseInt($('#vsCh').value,10)||1;
+  const vn=BIBLE[bi][ch-1].length;
+  if(parseInt($('#vsV1').max||'0',10)!==vn){}
+  const v1=Math.min(parseInt($('#vsV1').value,10)||1,vn);
+  let v2=Math.max(v1,Math.min(parseInt($('#vsV2').value,10)||v1,vn));
+  const lines=[];
+  for(let v=v1;v<=v2;v++)lines.push(v+'. '+BIBLE[bi][ch-1][v-1]);
+  $('#vsPrev').textContent=lines.join('\n');
+}
+function vsSetup(keepBook){
+  if(!BIBLE)return;
+  const bSel=$('#vsBook');
+  if(!bSel.options.length){
+    BOOKS.forEach((b,i)=>{const o=document.createElement('option');o.value=i;o.textContent=b[2];bSel.appendChild(o);});
+  }
+  const bi=parseInt(bSel.value,10)||0;
+  vsFill($('#vsCh'),BIBLE[bi].length);
+  const ch=parseInt($('#vsCh').value,10)||1;
+  vsFill($('#vsV1'),BIBLE[bi][ch-1].length);
+  vsFill($('#vsV2'),BIBLE[bi][ch-1].length);
+  vsRefresh();
+}
 function logAdd(id,k){
   const d=todayStr();
   const L=MIRROR[ME].log=MIRROR[ME].log||{};
@@ -620,12 +716,12 @@ function startFirebase(){
     f.onSnapshot(f.query(f.collection(DB,'rooms',ROOM,'voices'),f.orderBy('t','desc'),f.limit(60)),snap=>{
       const v={};
       snap.forEach(doc=>{v[doc.id]=doc.data();});
-      VOICES=v;renderVoices();
+      VOICES=v;renderVoices();renderNoti();
     },()=>{});
     f.onSnapshot(f.query(f.collection(DB,'rooms',ROOM,'reax'),f.limit(300)),snap=>{
       const m={};
       snap.forEach(dc=>{m[dc.id]=dc.data();});
-      REAX=m;renderMeds();renderVoices();
+      REAX=m;renderMeds();renderVoices();renderNoti();
     },()=>{});
     if(pendingPush) pushMine();
     Object.keys(pendingMeds).forEach(k=>pushMed(pendingMeds[k]));
@@ -714,7 +810,7 @@ function renderBooks(){
     '</div>';
   }).join('');
 }
-let medEditKey=null, medDraft='', medOpen={}, medShowAll={};
+let medEditKey=null, medDraft='', medOpen={}, medShowAll={}, medWrite=false;
 let REAX={}, rxPick=null, cmtOpen=null, cmtDraft='';
 const RX_EMO=['❤️','🙏','😊','😝','👍','✅'];
 function rxData(k){
@@ -785,7 +881,7 @@ function medBox(w){
       body+='<button class="med-moreall" data-w="'+w+'">'+(medShowAll[w]?'최근 글만 보기':'이전 글 '+(list.length-2)+'개 더 보기')+'</button>';
     }
     const shown=medShowAll[w]?list:list.slice(-2);
-    body+=shown.map(x=>'<div class="med-text med-item'+(mine?' med-edit':'')+(medEditKey===x.k?' editing':'')+(medOpen[x.k]?'':' clamp')+'" data-k="'+x.k+'">'+
+    body+=shown.map(x=>'<div class="med-text med-item'+(x.m.vt?' vt':'')+(mine?' med-edit':'')+(medEditKey===x.k?' editing':'')+(medOpen[x.k]?'':' clamp')+'" data-k="'+x.k+'">'+
       '<span class="med-time">'+medTime(x.m.t)+(mine?' · 누르면 수정':'')+'</span>'+
       (medOpen[x.k]?'<button class="mmore mtop" data-mk="'+x.k+'">접기 ↑</button>':'')+
       '<span class="mtxt">'+esc(x.m.text)+'</span>'+
@@ -797,11 +893,61 @@ function medBox(w){
   }
   if(mine){
     const editing=!!(medEditKey&&MIRROR.meds[medEditKey]);
-    body+='<textarea class="med-input" id="medMine" placeholder="'+(editing?'수정할 내용을 적어요…':'오늘 말씀에서 받은 마음을 적어요… (하루 몇 개든 OK)')+'">'+esc(medDraft)+'</textarea>'+
-      '<button class="med-save" id="medSave">'+(editing?'고쳐서 저장':'묵상 남기기')+'</button>'+
-      (editing?'<button class="med-save med-cancel" id="medCancel">수정 취소</button>':'');
+    if(editing||medWrite){
+      body+='<textarea class="med-input" id="medMine" placeholder="'+(editing?'수정할 내용을 적어요…':'오늘 말씀에서 받은 마음을 적어요…')+'">'+esc(medDraft)+'</textarea>'+
+        '<button class="med-save" id="medSave">'+(editing?'고쳐서 저장':'묵상 남기기')+'</button>'+
+        '<button class="med-save med-cancel" id="medCancel">'+(editing?'수정 취소':'취소')+'</button>';
+    }else{
+      body+='<div class="med-btns">'+
+        '<button class="med-save mb-half" id="vsOpen">성경 구절</button>'+
+        '<button class="med-save mb-half" id="medWriteBtn">묵상 나눔</button></div>';
+    }
   }
   return '<div class="med-box m-'+w+'"><div class="med-head"><span>'+WHO_LABEL[w]+(mine?' (나)':'')+'</span><button class="med-hist" data-w="'+w+'">지난 기록</button></div>'+body+'</div>';
+}
+function notiItems(){
+  if(!ME)return [];
+  const other=(ME==='dodi')?'raya':'dodi';
+  const out=[];
+  Object.keys(REAX).forEach(k=>{
+    const c=(REAX[k]||{}).c||{};
+    Object.keys(c).forEach(id=>{
+      const cm=c[id];
+      if(cm.who!==other)return;
+      let tgt='';
+      if(MIRROR.meds[k]) tgt=String(MIRROR.meds[k].text).slice(0,24)+(MIRROR.meds[k].text.length>24?'…':'');
+      else if(VOICES[k]) tgt='음성 쪽지';
+      out.push({t:cm.t||0,kind:'댓글',text:cm.text,tgt:tgt});
+    });
+  });
+  Object.keys(VOICES).forEach(id=>{
+    const v=VOICES[id];
+    if(v.who!==other)return;
+    out.push({t:v.t||0,kind:'음성 쪽지',text:voFmtSec(v.dur||0)+' 녹음',tgt:''});
+  });
+  return out.sort((a,b)=>b.t-a.t).slice(0,50);
+}
+function notiSeen(){let s=0;try{s=parseInt(lsGet('tf_noti_seen')||'0',10)||0;}catch(e){} return s;}
+function renderNoti(){
+  const btn=$('#notiBadge'); if(!btn)return;
+  const n=notiItems().filter(x=>x.t>notiSeen()).length;
+  if(n>0){btn.textContent=n>9?'9+':n;btn.classList.remove('hidden');}
+  else btn.classList.add('hidden');
+}
+function renderNotiBody(){
+  const items=notiItems();
+  const seen=notiSeen();
+  $('#notiBody').innerHTML=items.length===0
+    ? '<div class="empty-note">아직 알림이 없어요</div>'
+    : items.map(x=>{
+        const dt=new Date(x.t);
+        const ds=(dt.getMonth()+1)+'/'+dt.getDate()+' '+String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');
+        return '<div class="noti-item'+(x.t>seen?' fresh':'')+'">'+
+          '<div class="noti-head"><b>'+WHO_LABEL[(ME==='dodi')?'raya':'dodi']+'</b> '+x.kind+' · '+ds+'</div>'+
+          '<div class="noti-text">'+String(x.text).replace(/</g,'&lt;')+'</div>'+
+          (x.tgt?'<div class="noti-tgt">↳ '+String(x.tgt).replace(/</g,'&lt;')+'</div>':'')+
+          '</div>';
+      }).join('');
 }
 function renderLog(){
   const days={};
@@ -854,6 +1000,14 @@ function renderAll(){renderHero();renderCover();renderBooks();renderMedToday();}
 /* ---------- 조작 ---------- */
 let whoSel=null;
 document.addEventListener('click',e=>{
+  if(e.target.closest('#notiBtn')){
+    renderNotiBody();
+    $('#notiModal').classList.remove('hidden');
+    try{lsSet('tf_noti_seen',String(Date.now()));}catch(e){}
+    renderNoti();
+    return;
+  }
+  if(e.target.closest('#notiClose')||e.target.closest('#notiX')||e.target.id==='notiModal'){ $('#notiModal').classList.add('hidden'); return; }
   if(e.target.closest('#logOpen')){ renderLog(); $('#logModal').classList.remove('hidden'); return; }
   if(e.target.closest('#logClose')||e.target.closest('#logX')||e.target.id==='logModal'){ $('#logModal').classList.add('hidden'); return; }
   if(e.target.closest('#btnSet')){ $('#setModal').classList.remove('hidden'); return; }
@@ -948,12 +1102,44 @@ document.addEventListener('click',e=>{
     MIRROR.meds[med.k]=med;saveMirror();
     pushMed(med);
     const wasEdit=!!medEditKey;
-    medEditKey=null;medDraft='';renderMeds();
+    medEditKey=null;medDraft='';medWrite=false;renderMeds();
     toast(wasEdit?'묵상을 고쳤습니다':'오늘의 묵상을 남겼습니다');
     return;
   }
   if(e.target.closest('#medCancel')){
-    medEditKey=null;medDraft='';renderMeds();return;
+    medEditKey=null;medDraft='';medWrite=false;renderMeds();return;
+  }
+  if(e.target.closest('#medWriteBtn')){
+    medWrite=true;renderMedToday();
+    const ta=$('#medMine'); if(ta)ta.focus();
+    return;
+  }
+  if(e.target.closest('#vsOpen')){
+    $('#vsModal').classList.remove('hidden');
+    $('#vsPrev').textContent='말씀을 불러오는 중…';
+    loadBible().then(ok=>{
+      if(!ok){$('#vsPrev').textContent='말씀을 불러오지 못했어요 — 인터넷 연결을 확인해 주세요';return;}
+      vsSetup(); 
+    });
+    return;
+  }
+  if(e.target.closest('#vsX')||e.target.id==='vsModal'){ $('#vsModal').classList.add('hidden'); return; }
+  if(e.target.closest('#vsGo')){
+    if(!BIBLE){toast('말씀이 아직 준비 중이에요');return;}
+    const bi=parseInt($('#vsBook').value,10)||0;
+    const ch=parseInt($('#vsCh').value,10)||1;
+    const v1=parseInt($('#vsV1').value,10)||1;
+    const v2=Math.max(v1,parseInt($('#vsV2').value,10)||v1);
+    const lines=[];
+    for(let v=v1;v<=Math.min(v2,BIBLE[bi][ch-1].length);v++)lines.push(v+'. '+BIBLE[bi][ch-1][v-1]);
+    const t=Date.now();
+    const med={who:ME,d:todayStr(),t:t,vt:1,k:todayStr()+'_'+ME+'_'+t,
+      text:'('+BOOKS[bi][2]+' '+ch+':'+v1+(v2>v1?'-'+v2:'')+')\n'+lines.join('\n')};
+    MIRROR.meds[med.k]=med;saveMirror();pushMed(med);
+    $('#vsModal').classList.add('hidden');
+    renderMeds();
+    toast('말씀을 올렸습니다');
+    return;
   }
   const vl=e.target.closest('.vlink');
   if(vl){
@@ -983,11 +1169,25 @@ document.addEventListener('click',e=>{
   if(medItem){
     const k=medItem.dataset.k;
     if(medEditKey===k){ medEditKey=null;medDraft=''; }   /* 다시 누르면 수정 해제 */
-    else{ medEditKey=k; const m=MIRROR.meds[k]; medDraft=m?m.text:''; }
+    else{ medEditKey=k; const m=MIRROR.meds[k]; medDraft=m?m.text:''; medWrite=false; }
     renderMedToday();
     const ta=$('#medMine'); if(ta&&medEditKey)ta.focus();
     return;
   }
+});
+document.addEventListener('change',e=>{
+  if(!e.target)return;
+  if(e.target.id==='vsBook'){ vsSetup(); }
+  else if(e.target.id==='vsCh'){
+    const bi=parseInt($('#vsBook').value,10)||0, ch=parseInt($('#vsCh').value,10)||1;
+    vsFill($('#vsV1'),BIBLE[bi][ch-1].length); vsFill($('#vsV2'),BIBLE[bi][ch-1].length); vsRefresh();
+  }
+  else if(e.target.id==='vsV1'){
+    const v1=parseInt($('#vsV1').value,10)||1;
+    if(parseInt($('#vsV2').value,10)<v1)$('#vsV2').value=v1;
+    vsRefresh();
+  }
+  else if(e.target.id==='vsV2'){ vsRefresh(); }
 });
 document.addEventListener('input',e=>{
   if(e.target&&e.target.id==='medMine') medDraft=e.target.value;
