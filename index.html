@@ -198,6 +198,9 @@ main{padding:12px 14px 20px}
 .log-row.lr-raya b{color:var(--raya-deep)}
 .med-time{display:block;font-size:.64rem;color:#9A8470;margin-bottom:3px}
 .med-item{border:1px solid #F0EADE;background:#FDFBF7;border-radius:10px;padding:9px 11px;margin-bottom:8px}
+.med-box.m-dodi .med-item{background:#F5F9FC;border-color:#DFEAF2}
+.med-box.m-raya .med-item{background:#FDF5F7;border-color:#F3E0E6}
+.med-box.m-dodi .med-item.vt,.med-box.m-raya .med-item.vt{background:#F6F1E6;border-color:#E0D4BC}
 .med-item .mtxt{display:block;white-space:pre-wrap}
 .med-item.clamp .mtxt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .mmore{display:block;margin-top:5px;border:none;background:none;color:#A98FB8;
@@ -264,6 +267,10 @@ main{padding:12px 14px 20px}
 .feed-who{font-size:.78rem;font-weight:700}
 .feed-who.w-dodi{color:var(--dodi-deep)}
 .feed-who.w-raya{color:var(--raya-deep)}
+.feed-item.f-dodi{background:#F5F9FC;border-color:#DFEAF2}
+.feed-item.f-raya{background:#FDF5F7;border-color:#F3E0E6}
+.feed-item.fv{background:#F6F1E6;border-color:#E0D4BC}
+.feed-item.fv .feed-text{font-family:'Gowun Batang',serif}
 .feed-date{font-size:.68rem;color:var(--ink-soft)}
 .feed-text{font-size:.9rem;line-height:1.75;white-space:pre-wrap;word-break:break-word}
 .empty-note{text-align:center;color:var(--ink-soft);font-size:.85rem;padding:16px 10px;line-height:1.7;font-family:'Noto Sans KR',sans-serif}
@@ -492,7 +499,7 @@ input[type=file]{display:none}
 <div class="overlay hidden" id="setModal">
   <div class="modal">
     <h2>설정</h2>
-    <div class="set-ver">Threefold v2.28 · <span id="setFmt"></span></div>
+    <div class="set-ver">Threefold v2.29 · <span id="setFmt"></span></div>
     <button class="btn" id="btnBig">큰글씨 켜기</button>
     <button class="btn" id="btnCover">커플사진 숨기기</button>
     <button class="btn" id="btnNY">새해 시작 (함께 읽은 판 비우기)</button>
@@ -993,7 +1000,7 @@ function renderHist(w){
     .sort((a,b)=>(a.m.d<b.m.d?1:a.m.d>b.m.d?-1:(b.m.t||0)-(a.m.t||0)));
   $('#histBody').innerHTML=items.length===0
     ? '<div class="empty-note">아직 남긴 묵상이 없어요</div>'
-    : items.map(x=>'<div class="feed-item"><div class="feed-head">'+
+    : items.map(x=>'<div class="feed-item '+(x.m.vt?'fv':'f-'+w)+'"><div class="feed-head">'+
         '<span class="feed-date">'+x.m.d+' '+medTime(x.m.t)+'</span></div>'+
         '<div class="feed-text">'+String(x.m.text).replace(/</g,'&lt;')+'</div>'+
         rxBarHTML(x.k)+'</div>').join('');
