@@ -240,6 +240,7 @@ main{padding:12px 14px 20px}
 .med-text.med-edit{cursor:pointer}
 .med-text.editing{outline:2px solid #C9B6D8;border-radius:8px}
 .med-cancel{background:var(--bg);border:1.5px solid var(--line);color:#9A8470;margin-left:6px}
+.med-del{background:var(--bg);border:1.5px solid #E8C9C9;color:#B0564B;margin-left:6px;width:auto;padding:10px 14px}
 .med-btns{display:flex;gap:6px;width:100%;box-sizing:border-box}
 
 .med-item.vt{background:#F6F1E6;border-color:#E0D4BC}
@@ -499,7 +500,7 @@ input[type=file]{display:none}
 <div class="overlay hidden" id="setModal">
   <div class="modal">
     <h2>설정</h2>
-    <div class="set-ver">Threefold v2.29 · <span id="setFmt"></span></div>
+    <div class="set-ver">Threefold v2.31 · <span id="setFmt"></span></div>
     <button class="btn" id="btnBig">큰글씨 켜기</button>
     <button class="btn" id="btnCover">커플사진 숨기기</button>
     <button class="btn" id="btnNY">새해 시작 (함께 읽은 판 비우기)</button>
@@ -907,7 +908,8 @@ function medBox(w){
     if(editing||medWrite){
       body+='<textarea class="med-input" id="medMine" placeholder="'+(editing?'수정할 내용을 적어요…':'오늘 말씀에서 받은 마음을 적어요…')+'">'+esc(medDraft)+'</textarea>'+
         '<button class="med-save" id="medSave">'+(editing?'고쳐서 저장':'묵상 남기기')+'</button>'+
-        '<button class="med-save med-cancel" id="medCancel">'+(editing?'수정 취소':'취소')+'</button>';
+        '<button class="med-save med-cancel" id="medCancel">'+(editing?'수정 취소':'취소')+'</button>'+
+        (editing?'<button class="med-save med-del" id="medDel">삭제</button>':'');
     }else{
       body+='<div class="med-btns">'+
         '<button class="med-save mb-half" id="vsOpen">구절 선택</button>'+
@@ -1094,6 +1096,8 @@ document.addEventListener('click',e=>{
     const m=Object.assign({},chMap(ME,id));
     m[k]=Math.min((m[k]||0)+1,9);
     MIRROR[ME].ch[id]=m;
+    const pl=MIRROR[ME].last;
+    if(pl&&(pl.id!==id||pl.ch!==k)) MIRROR[ME].last2=pl;
     MIRROR[ME].last={id:id,ch:k};
     logAdd(id,k);
     saveMirror();pushMine();renderAll();
@@ -1115,6 +1119,18 @@ document.addEventListener('click',e=>{
     const wasEdit=!!medEditKey;
     medEditKey=null;medDraft='';medWrite=false;renderMeds();
     toast(wasEdit?'묵상을 고쳤습니다':'오늘의 묵상을 남겼습니다');
+    return;
+  }
+  if(e.target.closest('#medDel')){
+    if(!medEditKey||!MIRROR.meds[medEditKey])return;
+    if(!fbReady){toast('인터넷 연결 후 삭제할 수 있어요');return;}
+    if(!confirm('이 묵상을 삭제할까요?'))return;
+    const k=medEditKey;
+    delete MIRROR.meds[k];
+    medEditKey=null;medDraft='';medWrite=false;
+    saveMirror();renderMeds();
+    FB.deleteDoc(FB.doc(DB,'rooms',ROOM,'meds',k)).catch(()=>{});
+    toast('묵상을 삭제했어요');
     return;
   }
   if(e.target.closest('#medCancel')){
@@ -1224,7 +1240,11 @@ document.addEventListener('pointerdown',e=>{
       const L=MIRROR[ME].last;
       if(L && L.id===id && L.ch===k && !m[k]){
         let mx=0; Object.keys(m).forEach(ks=>{const n=parseInt(ks,10); if(m[ks]>0&&n>mx)mx=n;});
-        MIRROR[ME].last = mx ? {id:id,ch:mx} : null;
+        if(mx){ MIRROR[ME].last={id:id,ch:mx}; }
+        else{
+          const p=MIRROR[ME].last2;
+          MIRROR[ME].last=(p&&p.id!==id&&(chMap(ME,p.id)[p.ch]||0)>0)?{id:p.id,ch:p.ch}:null;
+        }
       }
       if(navigator.vibrate)navigator.vibrate(30);
       saveMirror();pushMine();renderAll();
@@ -1341,13 +1361,14 @@ function voSendNow(){
   };
   rd.readAsDataURL(voBlob);
 }
-let voAudio=null, voPlayingId=null, voMoreId=null;
+let voAudio=null, voPlayingId=null, voMoreId=null, voShowAll=false;
 function voDataURL(v){return 'data:'+(v.mime||'audio/webm')+';base64,'+v.b64;}
 function renderVoices(){
   const box=$('#voList'); if(!box)return;
   const ids=Object.keys(VOICES).sort((a,b)=>(VOICES[b].t||0)-(VOICES[a].t||0));
   if(!ids.length){box.innerHTML='<div class="vo-empty">아직 음성 쪽지가 없어요 — 찬양 한 절, 먼저 보내보세요 🎶</div>';return;}
-  box.innerHTML=ids.map(id=>{
+  const shown=voShowAll?ids:ids.slice(0,3);
+  box.innerHTML=shown.map(id=>{
     const v=VOICES[id];
     const dt=new Date(v.t||0);
     const ds=(dt.getMonth()+1)+'/'+dt.getDate()+' '+String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');
@@ -1360,12 +1381,15 @@ function renderVoices(){
         :'<button class="vo-mini vo-more">⋯</button>')+
       rxBarHTML(id)+
       '</div>';
-  }).join('');
+  }).join('')+(ids.length>3
+    ?'<button class="med-moreall" id="voMoreAll">'+(voShowAll?'최근 쪽지만 보기':'이전 쪽지 '+(ids.length-3)+'개 보기')+'</button>'
+    :'');
 }
 $('#voStart').addEventListener('click',()=>{ if(voRecording){voStopRec();} else {voStartRec();} });
 $('#voSend').addEventListener('click',voSendNow);
 $('#voRetry').addEventListener('click',voResetUI);
 $('#voList').addEventListener('click',e=>{
+  if(e.target.closest('#voMoreAll')){ voShowAll=!voShowAll; renderVoices(); return; }
   const item=e.target.closest('.vo-item'); if(!item)return;
   const id=item.dataset.id, v=VOICES[id]; if(!v)return;
   if(e.target.closest('.vo-more')){
