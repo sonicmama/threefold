@@ -245,6 +245,10 @@ main{padding:12px 14px 20px}
 
 .med-item.vt{background:#F6F1E6;border-color:#E0D4BC}
 .med-item.vt .mtxt{font-family:'Gowun Batang',serif;line-height:1.75}
+.vs-seg{display:flex;gap:6px;margin-bottom:10px}
+.vs-seg button{flex:1;border:1.5px solid var(--line);background:var(--card);color:#9A8470;border-radius:9px;
+  padding:7px 0;font-family:'Noto Sans KR',sans-serif;font-size:.8rem;font-weight:700;cursor:pointer}
+.vs-seg button.on{background:#F6F1E6;border-color:#D8C5A6;color:#43312A}
 .vs-row{display:flex;align-items:center;gap:6px;margin-bottom:8px}
 .vs-sel{flex:1;border:1.5px solid var(--line);border-radius:9px;padding:8px 6px;
   font-family:'Noto Sans KR',sans-serif;font-size:.85rem;background:var(--card);color:var(--ink)}
@@ -473,6 +477,7 @@ input[type=file]{display:none}
   <div class="modal" style="text-align:left;position:relative">
     <button class="x-close" id="vsX">×</button>
     <h2 style="text-align:center">성경 구절 올리기</h2>
+    <div class="vs-seg"><button data-vt="ot">구약</button><button data-vt="nt">신약</button></div>
     <div class="vs-row">
       <select id="vsBook" class="vs-sel" style="flex:2"></select>
       <select id="vsCh" class="vs-sel"></select><span class="vs-lab">장</span>
@@ -500,7 +505,7 @@ input[type=file]{display:none}
 <div class="overlay hidden" id="setModal">
   <div class="modal">
     <h2>설정</h2>
-    <div class="set-ver">Threefold v2.31 · <span id="setFmt"></span></div>
+    <div class="set-ver">Threefold v2.32 · <span id="setFmt"></span></div>
     <button class="btn" id="btnBig">큰글씨 켜기</button>
     <button class="btn" id="btnCover">커플사진 숨기기</button>
     <button class="btn" id="btnNY">새해 시작 (함께 읽은 판 비우기)</button>
@@ -634,14 +639,31 @@ function vsRefresh(){
   for(let v=v1;v<=v2;v++)lines.push(v+'. '+BIBLE[bi][ch-1][v-1]);
   $('#vsPrev').textContent=lines.join('\n');
 }
-function vsSetup(keepBook){
+let vsTest='nt';
+function vsBooks(t){
+  const bSel=$('#vsBook'); bSel.innerHTML='';
+  BOOKS.forEach((b,i)=>{ if(b[1]!==t)return; const o=document.createElement('option');o.value=i;o.textContent=b[2];bSel.appendChild(o); });
+  document.querySelectorAll('.vs-seg button').forEach(x=>x.classList.toggle('on',x.dataset.vt===t));
+}
+function vsOpenAt(){
+  /* 창을 열면 지금 읽는 책·장으로 */
+  const L=ME&&MIRROR[ME]&&MIRROR[ME].last;
+  let bi=-1;
+  if(L&&L.id) bi=BOOKS.findIndex(b=>b[0]===L.id);
+  vsTest=bi>=0?BOOKS[bi][1]:vsTest;
+  vsBooks(vsTest);
+  if(bi>=0){
+    $('#vsBook').value=String(bi);
+    vsSetup(L.ch);
+  }else vsSetup();
+}
+function vsSetup(startCh){
   if(!BIBLE)return;
   const bSel=$('#vsBook');
-  if(!bSel.options.length){
-    BOOKS.forEach((b,i)=>{const o=document.createElement('option');o.value=i;o.textContent=b[2];bSel.appendChild(o);});
-  }
+  if(!bSel.options.length) vsBooks(vsTest);
   const bi=parseInt(bSel.value,10)||0;
   vsFill($('#vsCh'),BIBLE[bi].length);
+  if(startCh&&startCh<=BIBLE[bi].length) $('#vsCh').value=String(startCh);
   const ch=parseInt($('#vsCh').value,10)||1;
   vsFill($('#vsV1'),BIBLE[bi][ch-1].length);
   vsFill($('#vsV2'),BIBLE[bi][ch-1].length);
@@ -1146,10 +1168,12 @@ document.addEventListener('click',e=>{
     $('#vsPrev').textContent='말씀을 불러오는 중…';
     loadBible().then(ok=>{
       if(!ok){$('#vsPrev').textContent='말씀을 불러오지 못했어요 — 인터넷 연결을 확인해 주세요';return;}
-      vsSetup(); 
+      vsOpenAt();
     });
     return;
   }
+  const vt=e.target.closest('.vs-seg button');
+  if(vt){ vsTest=vt.dataset.vt; vsBooks(vsTest); vsSetup(); return; }
   if(e.target.closest('#vsX')||e.target.id==='vsModal'){ $('#vsModal').classList.add('hidden'); return; }
   if(e.target.closest('#vsGo')){
     if(!BIBLE){toast('말씀이 아직 준비 중이에요');return;}
