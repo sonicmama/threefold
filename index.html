@@ -505,7 +505,7 @@ input[type=file]{display:none}
 <div class="overlay hidden" id="setModal">
   <div class="modal">
     <h2>설정</h2>
-    <div class="set-ver">Threefold v2.32 · <span id="setFmt"></span></div>
+    <div class="set-ver">Threefold v2.33 · <span id="setFmt"></span></div>
     <button class="btn" id="btnBig">큰글씨 켜기</button>
     <button class="btn" id="btnCover">커플사진 숨기기</button>
     <button class="btn" id="btnNY">새해 시작 (함께 읽은 판 비우기)</button>
@@ -704,6 +704,20 @@ function chMap(who,id){
 }
 function chSet(who,id){const m=chMap(who,id);return new Set(Object.keys(m).filter(k=>m[k]>0).map(Number));}
 function chCount(who,id){const m=chMap(who,id);return Object.keys(m).filter(k=>m[k]>0).length;}
+/* 지금 회차 진행: r독 완료 후 (r+1)회차에서 읽은 장 수 */
+function roundProg(who,id){
+  const m=chMap(who,id), r=roundOf(who,id);
+  let p=0, mx=0;
+  for(let k=1;k<=CH[id];k++){ if((m[k]||0)>r){p++; if(k>mx)mx=k;} }
+  return {r:r,p:p,mx:mx};
+}
+function bookLabel(who,id){
+  const n=chCount(who,id); if(!n) return '';
+  const g=roundProg(who,id), nm=WHO_LABEL[who], tot=CH[id];
+  if(g.r===0) return nm+' '+n+'/'+tot;
+  if(g.p===0) return nm+' '+tot+'/'+tot+' · '+g.r+'독';
+  return nm+' '+(g.r+1)+'회차 '+g.p+'/'+tot;
+}
 function roundOf(who,id){const m=chMap(who,id);let r=Infinity;for(let k=1;k<=CH[id];k++){r=Math.min(r,m[k]||0);}return r===Infinity?0:r;}
 function rdHTML(cnt,who){
   if(!cnt)return '';
@@ -819,8 +833,8 @@ function chPanelHTML(id){
   }
   let vbtn='';
   if(ME){
-    const my=chMap(ME,id); let mx=0;
-    Object.keys(my).forEach(ks=>{const n=parseInt(ks,10); if(my[ks]>0&&n>mx)mx=n;});
+    const g=roundProg(ME,id);
+    const mx=g.r===0?(()=>{const my=chMap(ME,id);let x=0;Object.keys(my).forEach(ks=>{const n=parseInt(ks,10);if(my[ks]>0&&n>x)x=n;});return x;})():g.mx;
     const nx=mx>=CH[id]?1:mx+1;
     vbtn='<button class="vlink" data-id="'+id+'" data-ch="'+nx+'">▶ 히즈플랜 영상 보기 — '+NAME[id]+' '+nx+'장</button>';
   }
@@ -833,13 +847,12 @@ function renderBooks(){
   $('#bookList').innerHTML=BOOKS.filter(b=>b[1]===seg).map(b=>{
     const id=b[0];
     const d=chCount('dodi',id),r=chCount('raya',id);
-    const dRd=roundOf('dodi',id), rRd=roundOf('raya',id);
     return '<div class="book-item'+(openBook===id?' open':'')+'" data-id="'+id+'">'+
       '<div class="book-row">'+
         '<div class="book-name">'+b[2]+
         '<svg class="caret" width="12" height="8" viewBox="0 0 13 9" fill="none" stroke="#96865F" stroke-width="2" stroke-linecap="round"><path d="M1.5 1.5 L6.5 6.5 L11.5 1.5"/></svg></div>'+
-        (d?'<span class="mini mi-d">도디 '+d+'/'+b[3]+(dRd>=1?' · '+dRd+'독':'')+'</span>':'')+
-        (r?'<span class="mini mi-r">라야 '+r+'/'+b[3]+(rRd>=1?' · '+rRd+'독':'')+'</span>':'')+
+        (d?'<span class="mini mi-d">'+bookLabel('dodi',id)+'</span>':'')+
+        (r?'<span class="mini mi-r">'+bookLabel('raya',id)+'</span>':'')+
       '</div>'+(openBook===id?chPanelHTML(id):'')+
     '</div>';
   }).join('');
