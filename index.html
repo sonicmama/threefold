@@ -221,6 +221,14 @@ main{padding:12px 14px 20px}
 .rx-cmt b{font-size:.72rem;margin-right:4px}
 .rx-cmt.c-dodi b{color:var(--dodi-deep)}
 .rx-cmt.c-raya b{color:var(--raya-deep)}
+.rx-cact{display:inline-flex;gap:8px;margin-left:6px}
+.rx-cact button{border:none;background:none;padding:0;font-family:'Noto Sans KR',sans-serif;
+  font-size:.66rem;color:#B9A98F;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.rx-cact .rx-cd{color:#C98391}
+.rx-edited{font-size:.64rem;color:#B9A98F}
+.rx-cmt.editing{background:#F6F1E6;border-radius:6px;padding:2px 5px}
+.rx-ccancel{flex:none;border:1.5px solid var(--line);background:var(--bg);color:#9A8470;border-radius:9px;padding:0 10px;
+  font-family:'Noto Sans KR',sans-serif;font-size:.76rem;font-weight:700;cursor:pointer}
 .rx-cin{display:flex;gap:6px;margin-top:4px;width:100%}
 .rx-cin input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:9px;padding:7px 9px;
   font-family:'Noto Sans KR',sans-serif;font-size:.8rem;background:var(--card);color:var(--ink)}
@@ -505,7 +513,7 @@ input[type=file]{display:none}
 <div class="overlay hidden" id="setModal">
   <div class="modal">
     <h2>설정</h2>
-    <div class="set-ver">Threefold v2.33 · <span id="setFmt"></span></div>
+    <div class="set-ver">Threefold v2.34 · <span id="setFmt"></span></div>
     <button class="btn" id="btnBig">큰글씨 켜기</button>
     <button class="btn" id="btnCover">커플사진 숨기기</button>
     <button class="btn" id="btnNY">새해 시작 (함께 읽은 판 비우기)</button>
@@ -882,12 +890,30 @@ function rxBarHTML(k){
   if(cmtOpen===k){
     ex+='<div class="rx-cmts">'+cids.map(id=>{
       const c=d.c[id];
-      return '<div class="rx-cmt c-'+c.who+'"><b>'+WHO_LABEL[c.who]+'</b> '+esc(c.text)+'</div>';
+      const mine=c.who===ME;
+      return '<div class="rx-cmt c-'+c.who+(cmtEditId===id?' editing':'')+'"><b>'+WHO_LABEL[c.who]+'</b> '+esc(c.text)+
+        (c.e?' <span class="rx-edited">(수정됨)</span>':'')+
+        (mine?'<span class="rx-cact"><button class="rx-ce" data-ck="'+k+'" data-cid="'+id+'">수정</button>'+
+          '<button class="rx-cd" data-ck="'+k+'" data-cid="'+id+'">삭제</button></span>':'')+
+        '</div>';
     }).join('')+
-    '<div class="rx-cin"><input id="cmtIn" placeholder="댓글 달기…" value="'+esc(cmtDraft).replace(/"/g,'&quot;')+'">'+
-    '<button class="rx-csend" data-ck="'+k+'">등록</button></div></div>';
+    '<div class="rx-cin"><input id="cmtIn" placeholder="'+(cmtEditId?'댓글 고치기…':'댓글 달기…')+'" value="'+esc(cmtDraft).replace(/"/g,'&quot;')+'">'+
+    (cmtEditId?'<button class="rx-ccancel" data-ck="'+k+'">취소</button>':'')+
+    '<button class="rx-csend" data-ck="'+k+'">'+(cmtEditId?'수정':'등록')+'</button></div></div>';
   }
   return '<div class="rx-wrap"><div class="rx-bar">'+chips+'</div>'+ex+'</div>';
+}
+function cmtDelete(k,id){
+  const c=((REAX[k]||{}).c||{})[id];
+  if(!c||c.who!==ME)return;
+  if(!fbReady){toast('인터넷 연결 후 가능해요');return;}
+  if(!confirm('이 댓글을 삭제할까요?'))return;
+  delete REAX[k].c[id];
+  if(cmtEditId===id){cmtEditId=null;cmtDraft='';}
+  renderMeds(); renderVoices();
+  const upd={}; upd['c.'+id]=FB.deleteField();
+  FB.updateDoc(FB.doc(DB,'rooms',ROOM,'reax',k),upd).catch(()=>{});
+  toast('댓글을 삭제했어요');
 }
 function rxToggle(k,emo){
   if(!fbReady){toast('인터넷 연결 후 가능해요');return;}
@@ -899,10 +925,23 @@ function rxToggle(k,emo){
   const pay={r:{},t:Date.now()}; pay.r[ME]=mine;
   FB.setDoc(FB.doc(DB,'rooms',ROOM,'reax',k),pay,{merge:true}).catch(()=>{});
 }
+let cmtEditId=null;
 function cmtSend(k){
   const inp=$('#cmtIn'); const v=(inp?inp.value:'').trim();
   if(!v){toast('댓글을 적어 주세요');return;}
   if(!fbReady){toast('인터넷 연결 후 가능해요');return;}
+  if(cmtEditId){
+    const id=cmtEditId, old=((REAX[k]||{}).c||{})[id];
+    cmtEditId=null; cmtDraft='';
+    if(!old||old.who!==ME){ renderMeds(); renderVoices(); return; }
+    const nc={who:ME,t:old.t,text:v,e:Date.now()};
+    REAX[k].c[id]=nc;
+    renderMeds(); renderVoices();
+    const pay={c:{}}; pay.c[id]=nc;
+    FB.setDoc(FB.doc(DB,'rooms',ROOM,'reax',k),pay,{merge:true}).catch(()=>{});
+    toast('댓글을 고쳤어요');
+    return;
+  }
   const id='c'+Date.now();
   REAX[k]=REAX[k]||{}; REAX[k].c=REAX[k].c||{}; REAX[k].c[id]={who:ME,t:Date.now(),text:v};
   cmtDraft='';
@@ -1216,7 +1255,16 @@ document.addEventListener('click',e=>{
   const rp=e.target.closest('[data-rpick]');
   if(rp){ rxPick=(rxPick===rp.dataset.rpick)?null:rp.dataset.rpick; cmtOpen=null; renderMeds(); renderVoices(); return; }
   const co=e.target.closest('[data-copen]');
-  if(co){ cmtOpen=(cmtOpen===co.dataset.copen)?null:co.dataset.copen; cmtDraft=''; rxPick=null; renderMeds(); renderVoices(); const ci=$('#cmtIn'); if(ci)ci.focus(); return; }
+  if(co){ cmtOpen=(cmtOpen===co.dataset.copen)?null:co.dataset.copen; cmtDraft=''; cmtEditId=null; rxPick=null; renderMeds(); renderVoices(); const ci=$('#cmtIn'); if(ci)ci.focus(); return; }
+  const ce=e.target.closest('.rx-ce');
+  if(ce){
+    const c=((REAX[ce.dataset.ck]||{}).c||{})[ce.dataset.cid];
+    if(c&&c.who===ME){ cmtEditId=ce.dataset.cid; cmtDraft=c.text; renderMeds(); renderVoices(); const ci=$('#cmtIn'); if(ci)ci.focus(); }
+    return;
+  }
+  const cdl=e.target.closest('.rx-cd');
+  if(cdl){ cmtDelete(cdl.dataset.ck, cdl.dataset.cid); return; }
+  if(e.target.closest('.rx-ccancel')){ cmtEditId=null; cmtDraft=''; renderMeds(); renderVoices(); return; }
   const cs=e.target.closest('.rx-csend');
   if(cs){ cmtSend(cs.dataset.ck); return; }
   if(e.target.closest('.rx-wrap')) return;
@@ -1478,7 +1526,7 @@ try{
   const f=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
   window.__fb={initializeApp:a.initializeApp,getFirestore:f.getFirestore,doc:f.doc,setDoc:f.setDoc,
     onSnapshot:f.onSnapshot,collection:f.collection,query:f.query,orderBy:f.orderBy,limit:f.limit,
-    deleteDoc:f.deleteDoc};
+    deleteDoc:f.deleteDoc,updateDoc:f.updateDoc,deleteField:f.deleteField};
   window.dispatchEvent(new Event('fb-ready'));
 }catch(e){/* 오프라인: 본체가 상태 표시 */}
 </script>
